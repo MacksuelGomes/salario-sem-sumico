@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salário Sem Sumiço — App</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="brand">SALÁRIO <span>SEM SUMIÇO</span></div><p>Seu dinheiro até o próximo pagamento, num número só.</p></header>
+<main>
+<section class="hero card">
+  <div class="label">VOCÊ PODE GASTAR POR DIA</div>
+  <div class="big" id="porDia">R$ 0,00</div>
+  <p id="resumo">Configure abaixo para começar.</p>
+  <div class="bar"><div id="barFill"></div></div>
+  <div class="grid3">
+    <div><span>Saldo livre</span><strong id="saldoLivre">R$ 0</strong></div>
+    <div><span>Gasto hoje</span><strong id="gastoHoje">R$ 0</strong></div>
+    <div><span>Dias restantes</span><strong id="diasRest">0</strong></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>1. Seu mês</h2>
+  <label>Salário líquido / renda do mês (R$)<input id="renda" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ex.: 2800"></label>
+  <label>Já reservado: contas + essencial + dívida + meta (R$)<input id="reservado" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ex.: 1900"></label>
+  <label>Próximo pagamento<input id="pagamento" type="date"></label>
+  <button id="salvarMes" class="primary">Salvar meu mês</button>
+  <p class="hint">Livre = renda − reservado. É esse livre que o app divide pelos dias.</p>
+</section>
+
+<section class="card">
+  <h2>2. Gasto de agora</h2>
+  <label>Descrição<input id="desc" type="text" placeholder="Ex.: mercado, delivery, Pix loja"></label>
+  <div class="row">
+    <label>Valor (R$)<input id="valor" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0,00"></label>
+    <label>Categoria<select id="cat"><option>Mercado</option><option>Transporte</option><option>Delivery/Lazer</option><option>Pix/Compra</option><option>Assinatura</option><option>Outro</option></select></label>
+  </div>
+  <button id="addGasto" class="primary">Registrar gasto</button>
+  <p class="hint" id="alerta"></p>
+</section>
+
+<section class="card">
+  <h2>Histórico</h2>
+  <ul id="lista" class="lista"></ul>
+  <p class="hint" id="vazio">Nenhum gasto registrado ainda. Os exemplos fictícios somem quando você salva seu mês.</p>
+  <button id="reiniciar" class="ghost">Reiniciar tudo</button>
+</section>
+<footer>© 2026 Ascensão Empreendedora · Organização financeira educacional, sem promessa de enriquecimento. Seus dados ficam só neste aparelho.</footer>
+</main>
+<script src="app.js"></script>
+</body></html>
