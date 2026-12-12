@@ -1,0 +1,1 @@
+# salario-sem-sumico
