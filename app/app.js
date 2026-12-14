@@ -1,79 +1,24 @@
-'use strict';
-const KEY = 'salario-sem-sumico-v1';
-const $ = id => document.getElementById(id);
-const fmt = v => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const hojeISO = () => new Date().toISOString().slice(0, 10);
-
-function padrao() {
-  const d = new Date(); d.setDate(d.getDate() + 24);
-  return { renda: 2800, reservado: 1900, pagamento: d.toISOString().slice(0, 10), ficticio: true,
-    gastos: [
-      { id: 1, desc: 'Mercado da semana (exemplo fictício)', valor: 86.40, cat: 'Mercado', data: hojeISO() },
-      { id: 2, desc: 'Delivery (exemplo fictício)', valor: 42.90, cat: 'Delivery/Lazer', data: hojeISO() }
-    ] };
-}
-let estado;
-try { estado = JSON.parse(localStorage.getItem(KEY)) || padrao(); } catch (e) { estado = padrao(); }
-function salvar() { localStorage.setItem(KEY, JSON.stringify(estado)); }
-
-function diasRestantes() {
-  const fim = new Date(estado.pagamento + 'T12:00:00');
-  const hoje = new Date(); hoje.setHours(12, 0, 0, 0);
-  return Math.max(1, Math.round((fim - hoje) / 86400000) + 1);
-}
-function render() {
-  const livreInicial = estado.renda - estado.reservado;
-  const totalGastos = estado.gastos.reduce((s, g) => s + g.valor, 0);
-  const saldo = livreInicial - totalGastos;
-  const dias = diasRestantes();
-  const porDia = saldo / dias;
-  const gastoHoje = estado.gastos.filter(g => g.data === hojeISO()).reduce((s, g) => s + g.valor, 0);
-  $('porDia').textContent = fmt(Math.max(0, porDia));
-  $('porDia').classList.toggle('neg', saldo < 0);
-  $('saldoLivre').textContent = fmt(saldo);
-  $('saldoLivre').classList.toggle('neg', saldo < 0);
-  $('gastoHoje').textContent = fmt(gastoHoje);
-  $('diasRest').textContent = dias;
-  $('resumo').textContent = saldo < 0
-    ? 'O livre estourou. Modo essencial até o pagamento — sem cartão para compensar.'
-    : 'Gastando até esse valor por dia, você chega ao próximo pagamento sem furar o mês.' + (estado.ficticio ? ' (valores fictícios de exemplo)' : '');
-  const usado = livreInicial > 0 ? Math.min(100, Math.max(0, totalGastos / livreInicial * 100)) : 100;
-  $('barFill').style.width = usado + '%';
-  $('barFill').style.background = usado > 85 ? '#b84a2b' : '#c9a227';
-  $('renda').value = estado.renda || '';
-  $('reservado').value = estado.reservado || '';
-  $('pagamento').value = estado.pagamento;
-  $('vazio').style.display = estado.gastos.length ? 'none' : 'block';
-  $('lista').innerHTML = estado.gastos.slice().reverse().map(g =>
-    '<li><div>' + escapeHtml(g.desc) + '<small>' + escapeHtml(g.cat) + ' · ' + g.data.split('-').reverse().join('/') + '</small></div>' +
-    '<div><strong>' + fmt(g.valor) + '</strong> <button data-del="' + g.id + '" aria-label="Excluir">×</button></div></li>').join('');
-  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
-    estado.gastos = estado.gastos.filter(g => g.id !== Number(b.dataset.del)); salvar(); render();
-  });
-}
-function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-
-$('salvarMes').onclick = () => {
-  estado.renda = parseFloat($('renda').value) || 0;
-  estado.reservado = parseFloat($('reservado').value) || 0;
-  estado.pagamento = $('pagamento').value || hojeISO();
-  if (estado.ficticio) { estado.gastos = []; estado.ficticio = false; }
-  salvar(); render();
-  $('alerta').textContent = 'Mês salvo. Agora registre cada gasto e olhe o número do topo antes do Pix.';
-};
-$('addGasto').onclick = () => {
-  const valor = parseFloat($('valor').value);
-  if (!valor || valor <= 0) { $('alerta').textContent = 'Informe um valor maior que zero.'; return; }
-  estado.gastos.push({ id: Date.now(), desc: $('desc').value.trim() || 'Gasto', valor, cat: $('cat').value, data: hojeISO() });
-  $('desc').value = ''; $('valor').value = '';
-  salvar(); render();
-  const dias = diasRestantes();
-  const saldo = estado.renda - estado.reservado - estado.gastos.reduce((s, g) => s + g.valor, 0);
-  $('alerta').textContent = saldo >= 0
-    ? 'Registrado. Novo limite: ' + fmt(saldo / dias) + ' por dia.'
-    : 'Registrado. O livre estourou — modo essencial até o pagamento.';
-};
-$('reiniciar').onclick = () => {
-  if (confirm('Apagar tudo e voltar aos exemplos fictícios?')) { estado = padrao(); salvar(); render(); }
-};
+const K='salario-sem-sumico-v2';
+let S=JSON.parse(localStorage.getItem(K)||'null')||{income:2800,extra:0,payday:'',reservePct:10,goal:200,bills:[{n:'Aluguel',v:900,d:10},{n:'Energia',v:120,d:15},{n:'Internet',v:100,d:12}],env:{Mercado:600,Transporte:250,'Lazer/Delivery':200,Livre:300},expenses:[],subs:[{n:'Streaming',v:35}],reviews:[]};
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const R=v=>'R$ '+Number(v||0).toLocaleString('pt-BR',{minimumFractionDigits:2});
+const sum=a=>a.reduce((x,y)=>x+ +y.v,0);
+function calc(){let entradas=+S.income+ +S.extra, contas=sum(S.bills), envelopes=Object.values(S.env).reduce((a,b)=>a+ +b,0), reserva=entradas*S.reservePct/100, gasto=sum(S.expenses), livre=entradas-contas-envelopes-reserva-+S.goal, saldo=entradas-contas-gasto, dias=30; if(S.payday){dias=Math.max(1,Math.ceil((new Date(S.payday)-new Date())/864e5))} let porDia=(livre)/dias, margemSemana=Math.max(0,livre)/Math.max(1,dias/7); return{entradas,contas,envelopes,reserva,gasto,livre,saldo,dias,porDia,margemSemana}}
+let tab='Hoje';
+const tabs=['Hoje','Comece aqui','Envelopes','Antes do Pix','Vazamentos','Domingo','Guia'];
+function render(){document.getElementById('tabs').innerHTML=tabs.map(t=>`<button onclick="tab='${t}';render()">${t}</button>`).join('');let c=calc(),h='';
+if(tab=='Hoje'){h=`<div class="card"><p>Você pode gastar por dia</p><div class="big">${R(Math.max(0,c.porDia))}</div><p>${c.dias} dias até o próximo pagamento · margem semanal do saldo livre: <b>${R(c.margemSemana)}</b></p></div><div class="grid">${[['Entradas',c.entradas],['Contas fixas',c.contas],['Envelopes',c.envelopes],['Reserva segurança',c.reserva],['Meta',S.goal],['Saldo livre',c.livre],['Saldo atual',c.saldo],['Gasto registrado',c.gasto]].map(x=>`<div class="card"><small>${x[0]}</small><h3>${R(x[1])}</h3></div>`).join('')}</div><div class="card"><h3>Registrar gasto</h3><input id="en" placeholder="Descrição"><input id="ev" type="number" placeholder="Valor"><select id="ec">${Object.keys(S.env).concat(['Contas','Outros']).map(x=>`<option>${x}</option>`).join('')}</select><button onclick="addExp()">Registrar</button><ul>${S.expenses.slice(-8).reverse().map((e,i)=>`<li>${e.n} — ${R(e.v)} (${e.c})</li>`).join('')}</ul></div>`}
+if(tab=='Comece aqui'){h=`<div class="card"><h2>Comece aqui — 15 minutos</h2><ol><li>Informe salário e outras entradas.</li><li>Liste contas com vencimento.</li><li>Defina reserva e meta.</li><li>Distribua envelopes. O app soma tudo.</li></ol>
+<label>Salário</label><input id="income" type="number" value="${S.income}"><label>Outras entradas</label><input id="extra" type="number" value="${S.extra}"><label>Próximo pagamento</label><input id="payday" type="date" value="${S.payday}"><label>Reserva de segurança %</label><input id="reservePct" type="number" value="${S.reservePct}"><label>Meta do mês</label><input id="goal" type="number" value="${S.goal}"><button onclick="saveBase()">Salvar</button></div>
+<div class="card"><h3>Contas fixas</h3>${S.bills.map((b,i)=>`<div class="row"><span>${b.n} dia ${b.d} — ${R(b.v)}</span><button onclick="S.bills.splice(${i},1);save();render()">x</button></div>`).join('')}<input id="bn" placeholder="Conta"><input id="bv" type="number" placeholder="Valor"><input id="bd" type="number" placeholder="Dia vencimento"><button onclick="addBill()">Adicionar conta</button></div>`}
+if(tab=='Envelopes'){h='<div class="card"><h2>Envelopes digitais</h2>'+Object.entries(S.env).map(([k,v])=>{let used=S.expenses.filter(e=>e.c==k).reduce((a,e)=>a+ +e.v,0);return `<h3>${k}: ${R(used)} / ${R(v)}</h3><div class="bar"><i style="width:${Math.min(100,used/v*100)}%"></i></div>${used>v?'<p class="danger">Envelope estourou. Pare ou tire de outro conscientemente.</p>':''}<input type="number" value="${v}" onchange="S.env['${k}']=+this.value;save();render()">`}).join('')+'</div>'}
+if(tab=='Antes do Pix'){h=`<div class="card"><h2>Posso gastar isso?</h2><input id="pix" type="number" placeholder="Valor da compra"><button onclick="checkPix()">Simular antes do Pix</button><div id="pixr"></div><p>Regra: espere 24h acima de 2x seu número do dia.</p></div>`}
+if(tab=='Vazamentos'){let cats={};S.expenses.forEach(e=>cats[e.c]=(cats[e.c]||0)+ +e.v);let small=S.expenses.filter(e=>e.v<=50);h=`<div class="card"><h2>Mapa de vazamentos</h2>${Object.entries(cats).map(x=>`<p>${x[0]}: <b>${R(x[1])}</b></p>`).join('')||'<p>Registre gastos para ver.</p>'}<p>Gastos pequenos até R$50: ${small.length} = <b>${R(sum(small))}</b></p><h3>5 maiores</h3><ol>${[...S.expenses].sort((a,b)=>b.v-a.v).slice(0,5).map(e=>`<li>${e.n} ${R(e.v)}</li>`).join('')}</ol></div><div class="card"><h3>Assinaturas</h3>${S.subs.map((s,i)=>`<div class="row"><span>${s.n} ${R(s.v)}/mês = ${R(s.v*12)}/ano</span><button onclick="S.subs.splice(${i},1);save();render()">cancelar/remover</button></div>`).join('')}<input id="sn" placeholder="Assinatura"><input id="sv" type="number" placeholder="Valor mensal"><button onclick="S.subs.push({n:sn.value,v:+sv.value});save();render()">Adicionar</button></div>`}
+if(tab=='Domingo'){h=`<div class="card"><h2>Revisão de domingo — 10 min</h2><ol><li>Confira saldo real no banco: ${R(c.saldo)}</li><li>Veja envelope mais apertado.</li><li>Escolha um corte da semana.</li><li>Ajuste margem semanal: ${R(c.margemSemana)}</li></ol><input id="rev" placeholder="Corte/decisão da semana"><button onclick="S.reviews.push({d:new Date().toLocaleDateString('pt-BR'),t:rev.value});save();render()">Salvar revisão</button><ul>${S.reviews.map(r=>`<li>${r.d}: ${r.t}</li>`).join('')}</ul></div>`}
+if(tab=='Guia'){h=`<div class="card"><h2>Método em 7 passos</h2><ol><li>Dia do pagamento: separe contas antes de gastar.</li><li>Reserva de segurança intocável.</li><li>Envelopes com teto.</li><li>Número do dia.</li><li>Antes do Pix, simule.</li><li>Domingo, revise.</li><li>Mês apertado: moradia, comida, transporte p/ trabalhar, contas com corte/juros. Renegocie vencimento por escrito.</li></ol><p>Exemplo: salário R$2.800, contas R$1.120, reserva R$280, meta R$200, envelopes R$1.350 = livre negativo? Ajuste envelopes até caber. Número honesto vence ilusão.</p></div>`}
+document.getElementById('app').innerHTML=h;save()}
+function addExp(){S.expenses.push({n:en.value||'Gasto',v:+ev.value,c:ec.value});save();render()}
+function addBill(){S.bills.push({n:bn.value,v:+bv.value,d:+bd.value});save();render()}
+function saveBase(){S.income=+income.value;S.extra=+extra.value;S.payday=payday.value;S.reservePct=+reservePct.value;S.goal=+goal.value;save();tab='Hoje';render()}
+function checkPix(){let v=+pix.value,c=calc(),novo=(c.livre-v)/c.dias;pixr.innerHTML=`<p class="${novo>=0?'ok':'danger'}">${novo>=c.porDia*0.7?'Pode, com consciência.':novo>=0?'Aperta: novo limite '+R(novo)+'/dia':'Fura o mês: faltariam '+R(-(c.livre-v))}</p>`}
 render();
